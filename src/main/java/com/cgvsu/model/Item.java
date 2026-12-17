@@ -11,7 +11,7 @@ public final class Item {
     public final String name;
     public final Vec3 pivot;
     public Transform transform = Transform.IDENTITY;
-    public int color = 0xe4e4e4;
+    public int color = 0xbfbfbf;
     public boolean visible = true;
     public Texture texture;
     private final Model model;
