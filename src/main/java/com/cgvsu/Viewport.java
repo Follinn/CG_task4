@@ -17,6 +17,7 @@ import java.util.List;
 
 // Область рисунка. Здесь переводим действия мыши в движения камеры.
 class Viewport extends StackPane {
+    final Selection selection = new Selection();
     private final Renderer renderer = new RenderEngine();
     Frame frame;
     RenderOptions options = new RenderOptions(false, true, true);
@@ -158,6 +159,7 @@ class Viewport extends StackPane {
             smallImage = new WritableImage(w, h);
         }
         Frame preview = previewRenderer.render(models, camera, w, h, options);
+        selection.paint(models, preview, camera);
         smallImage
                 .getPixelWriter()
                 .setPixels(0, 0, w, h, PixelFormat.getIntArgbPreInstance(), preview.pixels, 0, w);
@@ -185,6 +187,7 @@ class Viewport extends StackPane {
         int height = (int) canvas.getHeight();
         if (width < 1 || height < 1) return;
         frame = renderer.render(models, camera, width, height, options);
+        selection.paint(models, frame, camera);
         var graphics = canvas.getGraphicsContext2D();
         graphics.getPixelWriter()
                 .setPixels(

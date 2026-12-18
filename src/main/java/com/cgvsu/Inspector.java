@@ -15,12 +15,17 @@ class Inspector extends VBox {
     private final TextField[] rotation = new TextField[3];
     private final TextField[] scale = new TextField[3];
     private final ColorPicker color = new ColorPicker();
+    private final Selection selection;
+    private final Label selected = new Label();
+    private final Button delete = new Button("Удалить выбранное");
+    private final CheckBox compact = new CheckBox("Удалить свободные вершины");
     private final Label info = new Label();
     private final Label texture = new Label();
+    private final Button undo = new Button("Отменить");
 
     Inspector(GuiController app) {
         this.app = app;
-
+        selection = app.view.selection;
         setSpacing(5);
 
         Button apply = new Button("Применить");
@@ -59,6 +64,50 @@ class Inspector extends VBox {
                         texture,
                         new Separator(),
                         info);
+
+        ToggleGroup mode = new ToggleGroup();
+        RadioButton polygons = new RadioButton("Полигоны");
+        RadioButton vertices = new RadioButton("Вершины");
+        polygons.setToggleGroup(mode);
+        vertices.setToggleGroup(mode);
+        polygons.setSelected(true);
+        mode.selectedToggleProperty()
+                .addListener(
+                        (o, old, current) -> {
+                            selection.setVertices(current == vertices);
+                            showSelection();
+                            app.view.draw();
+                        });
+        delete.setOnAction(e -> deleteSelected());
+        undo.setOnAction(
+                e -> {
+                    selection.clear();
+                    app.active().undo();
+                    app.update();
+                });
+        undo.setTooltip(new Tooltip("Вернуть последнее удаление"));
+        getChildren()
+                .addAll(
+                        new HBox(14, polygons, vertices),
+                        selected,
+                        compact,
+                        new HBox(6, delete, undo));
+    }
+
+    void showSelection() {
+        boolean empty = selection.item() == null;
+        delete.setDisable(empty);
+        if (empty) {
+            selected.setText(selection.vertices() ? "Щёлкните по точке" : "Щёлкните по полигону");
+        } else if (selection.vertices()) {
+            selected.setText(
+                    "Вершина № "
+                            + (selection.index() + 1)
+                            + "   •   Граней: "
+                            + selection.faceCount());
+        } else {
+            selected.setText("Полигон № " + (selection.index() + 1));
+        }
     }
 
     private HBox coordinates(TextField[] fields) {
@@ -87,7 +136,7 @@ class Inspector extends VBox {
     }
 
     void showModel(Item item) {
-
+        showSelection();
         setDisable(item == null);
         if (item == null) {
             write(position, Vec3.ZERO);
@@ -107,6 +156,7 @@ class Inspector extends VBox {
                         + item.model().vertices().size()
                         + "   Полигонов "
                         + item.model().faces().size());
+        undo.setDisable(!item.canUndo());
     }
 
     private void applyTransform() {
@@ -125,5 +175,34 @@ class Inspector extends VBox {
         int blue = (int) Math.round(c.getBlue() * 255);
         app.active().color = (red << 16) | (green << 8) | blue;
         app.view.draw();
+    }
+
+    private void deleteSelected() {
+        Item item = app.active();
+        if (item == null || item != selection.item()) return;
+        int index = selection.index();
+        try {
+            Model edited;
+            if (selection.vertices()) {
+                String question =
+                        "Удалить вершину № "
+                                + (index + 1)
+                                + "? Вместе с ней удалятся все смежные грани ("
+                                + selection.faceCount()
+                                + ").";
+                if (!app.confirm(question)) return;
+                edited = ModelEditor.deleteVertex(item.model(), index);
+            } else {
+                edited = ModelEditor.deleteFace(item.model(), index);
+            }
+            if (compact.isSelected() && !edited.faces().isEmpty()) {
+                edited = ModelEditor.compact(edited);
+            }
+            item.edit(edited);
+            selection.clear();
+            app.update();
+        } catch (IllegalArgumentException ex) {
+            app.error(ex.getMessage());
+        }
     }
 }

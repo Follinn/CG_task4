@@ -40,6 +40,28 @@ class GuiController {
         window.setTop(createToolbar());
         window.setCenter(view);
         view.setStyle("-fx-background-color: linear-gradient(to bottom, #393939, #505050);");
+        view.setOnMouseClicked(
+                e -> {
+                    if (!e.isStillSincePress() || e.getButton() != MouseButton.PRIMARY) return;
+                    view.finishMotion();
+                    Selection selection = view.selection;
+                    selection.pick(models.getItems(), view.frame, (int) e.getX(), (int) e.getY());
+                    if (selection.item() != null && selection.item() != active())
+                        models.setValue(selection.item());
+                    inspector.showSelection();
+                    view.draw();
+                });
+        window.addEventFilter(
+                KeyEvent.KEY_PRESSED,
+                e -> {
+                    if (e.getCode() == KeyCode.ESCAPE && view.selection.item() != null) {
+                        view.selection.clear();
+                        inspector.showSelection();
+                        view.draw();
+                        e.consume();
+                    }
+                });
+
         VBox settings = new VBox(7, createModelPanel(), new Separator(), inspector);
 
         settings.setPadding(new Insets(10));
@@ -47,7 +69,10 @@ class GuiController {
         scroll.setFitToWidth(true);
         scroll.setPrefWidth(314);
         window.setRight(scroll);
-        Label help = new Label("ЛКМ — вращение      ПКМ — сдвиг      Колесо — масштаб");
+        Label help =
+                new Label(
+                        "ЛКМ — выбор и вращение      ПКМ — сдвиг      Колесо — масштаб      Esc —"
+                                + " снять выделение");
         help.setPadding(new Insets(8));
         window.setBottom(help);
         update();
@@ -72,7 +97,14 @@ class GuiController {
 
     private VBox createModelPanel() {
         models.setPrefWidth(175);
-        models.setOnAction(e -> updateControls());
+        models.setOnAction(
+                e -> {
+                    if (view.selection.item() != null && view.selection.item() != active()) {
+                        view.selection.clear();
+                        view.draw();
+                    }
+                    updateControls();
+                });
         remove.setOnAction(
                 e -> {
                     if (confirm("Убрать выбранную модель со сцены?")) {
@@ -84,7 +116,8 @@ class GuiController {
         visible.setOnAction(
                 e -> {
                     active().visible = visible.isSelected();
-
+                    view.selection.clear();
+                    inspector.showSelection();
                     view.draw();
                 });
         return new VBox(6, new Label("Модель"), new HBox(6, models, remove), visible, transform);
