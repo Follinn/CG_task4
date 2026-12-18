@@ -37,4 +37,24 @@ class MathTest {
         assertEquals(-1, p.point(new Vec3(0, 0, -c.near())).z(), 1e-8);
         assertEquals(1, p.point(new Vec3(0, 0, -c.far())).z(), 1e-8);
     }
+
+    @Test
+    void camerasAreIndependent() {
+        Camera c = new Camera("A"), b = c.copy("B");
+        b.orbit(15, 1000);
+        b.pan(10, 30, 500);
+        b.zoom(-2);
+        assertEquals(0, b.view().point(b.target).sub(new Vec3(0, 0, -b.distance)).length(), 1e-8);
+        assertEquals(Vec3.ZERO, c.target);
+        assertEquals(10, c.distance);
+    }
+
+    @Test
+    void frameFitsPortraitWindow() {
+        Camera camera = new Camera("A");
+        camera.frame(Vec3.ONE, 2, .5);
+        Vec3 center = camera.view().point(Vec3.ONE);
+        Vec3 right = camera.projection(.5).point(center.add(new Vec3(2, 0, 0)));
+        assertTrue(right.x() > 0 && right.x() < 1);
+    }
 }
