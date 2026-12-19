@@ -48,6 +48,41 @@ public class Mat4 {
         return result;
     }
 
+    public static Mat4 scale(Vec3 s) {
+        Mat4 result = identity();
+        result.data[0][0] = s.x();
+        result.data[1][1] = s.y();
+        result.data[2][2] = s.z();
+        return result;
+    }
+
+    public static Mat4 rotation(Vec3 degrees) {
+        double x = toRadians(degrees.x());
+        double y = toRadians(degrees.y());
+        double z = toRadians(degrees.z());
+
+        Mat4 rx = identity();
+        rx.data[1][1] = cos(x);
+        rx.data[1][2] = -sin(x);
+        rx.data[2][1] = sin(x);
+        rx.data[2][2] = cos(x);
+
+        Mat4 ry = identity();
+        ry.data[0][0] = cos(y);
+        ry.data[0][2] = sin(y);
+        ry.data[2][0] = -sin(y);
+        ry.data[2][2] = cos(y);
+
+        Mat4 rz = identity();
+        rz.data[0][0] = cos(z);
+        rz.data[0][1] = -sin(z);
+        rz.data[1][0] = sin(z);
+        rz.data[1][1] = cos(z);
+
+        // Самая правая матрица действует первой.
+        return rz.mul(ry).mul(rx);
+    }
+
     public static Mat4 lookAt(Vec3 eye, Vec3 target) {
         Vec3 back = eye.sub(target).unit();
         Vec3 right = Vec3.UP.cross(back).unit();

@@ -15,6 +15,15 @@ public final class Camera implements CameraController {
         this.name = name;
     }
 
+    public Camera copy(String name) {
+        Camera c = new Camera(name);
+        c.target = target;
+        c.yaw = yaw;
+        c.pitch = pitch;
+        c.distance = distance;
+        return c;
+    }
+
     public Vec3 eye() {
         Vec3 back = new Vec3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
         return target.add(back.mul(distance));
@@ -40,27 +49,28 @@ public final class Camera implements CameraController {
         return Mat4.perspective(FOV, aspect, near(), far());
     }
 
-    // Упрощённое управление для проверки остальных модулей до объединения.
     @Override
     public void frame(Vec3 center, double radius, double aspect) {
         target = center;
-        distance = Math.max(0.01, radius * 4);
+        distance = max(.00001, radius) * 1.21 / sin(atan(tan(FOV / 2) * min(1, max(.1, aspect))));
     }
 
     @Override
     public void orbit(double dx, double dy) {
-        yaw -= dx * 0.01;
-        pitch = clamp(pitch + dy * 0.01, -1.5, 1.5);
+        yaw -= dx * .009;
+        pitch = clamp(pitch + dy * .009, -1.565, 1.565);
     }
 
     @Override
     public void zoom(double steps) {
-        distance = Math.max(0.01, distance - steps * 0.1);
+        distance = clamp(distance * exp(-steps * .12), 1e-8, 1e14);
     }
 
     @Override
     public void pan(double dx, double dy, double height) {
-        target = target.add(new Vec3(-dx, dy, 0).mul(distance / Math.max(height, 1)));
+        Vec3 back = eye().sub(target).unit(), right = Vec3.UP.cross(back).unit();
+        double unit = 2 * distance * tan(FOV / 2) / max(1, height);
+        target = target.add(right.mul(-dx * unit)).add(back.cross(right).mul(dy * unit));
     }
 
     @Override
