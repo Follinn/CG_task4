@@ -27,11 +27,7 @@ public final class CameraManager {
     }
 
     public void add() {
-        Camera next = new Camera("Камера " + (++number));
-        next.target = active.target;
-        next.distance = active.distance;
-        next.yaw = active.yaw;
-        next.pitch = active.pitch;
+        Camera next = active.copy("Камера " + (++number));
         cameras.add(next);
         active = next;
     }

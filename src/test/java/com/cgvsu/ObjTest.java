@@ -42,6 +42,7 @@ class ObjTest {
             assertEquals(8, cube.vertices().size());
             assertEquals(6, cube.faces().size());
             assertTrue(cube.hasTextureCoordinates());
+            assertEquals(12, new com.cgvsu.model.Geometry(cube).triangles.size());
         }
     }
 
@@ -53,5 +54,16 @@ class ObjTest {
         assertEquals(m, files.read(file));
         files.save(file, m, Mat4.translate(Vec3.ONE));
         assertEquals(Vec3.ONE, files.read(file).vertices().getFirst());
+    }
+
+    @Test
+    void exportSharpEdge(@TempDir Path temp) throws Exception {
+        var model = files.read(V + "v 0 0 1\nf 1 2 3\nf 2 1 5");
+        Path file = temp.resolve("edge.obj");
+        files.save(file, model, Mat4.identity());
+        String text = java.nio.file.Files.readString(file);
+        assertTrue(text.contains("f 1//1 2//2 3//3"));
+        assertTrue(text.contains("f 2//4 1//5 5//6"));
+        assertEquals(model, files.read(file));
     }
 }

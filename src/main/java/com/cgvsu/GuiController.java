@@ -18,7 +18,8 @@ import java.nio.file.*;
 class GuiController {
     private final Stage stage;
     private final ComboBox<Item> models = new ComboBox<>();
-
+    private final CameraManager manager = new CameraManager();
+    private final ComboBox<Camera> cameras = new ComboBox<>();
     private final CheckBox wire = new CheckBox("Сетка");
     private final CheckBox light = new CheckBox("Свет");
     private final CheckBox texture = new CheckBox("Текстура");
@@ -62,8 +63,14 @@ class GuiController {
                     }
                 });
 
-        VBox settings = new VBox(7, createModelPanel(), new Separator(), inspector);
-
+        VBox settings =
+                new VBox(
+                        7,
+                        createModelPanel(),
+                        new Separator(),
+                        createCameraPanel(),
+                        new Separator(),
+                        inspector);
         settings.setPadding(new Insets(10));
         ScrollPane scroll = new ScrollPane(settings);
         scroll.setFitToWidth(true);
@@ -123,6 +130,40 @@ class GuiController {
         return new VBox(6, new Label("Модель"), new HBox(6, models, remove), visible, transform);
     }
 
+    private HBox createCameraPanel() {
+        cameras.setPrefWidth(110);
+        refreshCameras();
+        cameras.setOnAction(
+                e -> {
+                    Camera selected = cameras.getValue();
+                    if (selected == null || selected == manager.active()) return;
+                    manager.select(selected);
+                    view.camera = manager.active();
+                    view.draw();
+                });
+        Button add = new Button("Новая");
+        add.setOnAction(
+                e -> {
+                    manager.add();
+                    refreshCameras();
+                });
+        Button delete = new Button("Удалить");
+        delete.setOnAction(
+                e -> {
+                    if (manager.removeActive()) refreshCameras();
+                    else error("В сцене должна остаться хотя бы одна камера.");
+                });
+        return new HBox(5, cameras, add, delete);
+    }
+
+    private void refreshCameras() {
+        cameras.setValue(null);
+        cameras.getItems().setAll(manager.cameras());
+        cameras.setValue(manager.active());
+        view.camera = manager.active();
+        view.draw();
+    }
+
     private void changeMode() {
         view.options =
                 new RenderOptions(wire.isSelected(), texture.isSelected(), light.isSelected());
@@ -148,7 +189,7 @@ class GuiController {
     }
 
     private void addModel(Item item) {
-        if (item.model().faces().isEmpty()) {
+        if (new Geometry(item.model()).triangles.isEmpty()) {
             error("В модели нет граней с ненулевой площадью.");
             return;
         }
