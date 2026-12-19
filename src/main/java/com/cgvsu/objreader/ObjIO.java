@@ -3,6 +3,7 @@ package com.cgvsu.objreader;
 import com.cgvsu.interfaces.ModelIO;
 import com.cgvsu.math.Mat4;
 import com.cgvsu.math.Vec3;
+import com.cgvsu.model.Geometry;
 import com.cgvsu.model.Model;
 import com.cgvsu.model.Model.*;
 
@@ -104,21 +105,37 @@ public final class ObjIO implements ModelIO {
     }
 
     @Override
-    public void write(Writer output, Model model, Mat4 matrix) throws IOException {
+    public void write(Writer out, Model model, Mat4 matrix) throws IOException {
         if (model.faces().isEmpty())
             throw new IllegalArgumentException("Нечего сохранять. Верните хотя бы одну грань.");
-        for (Vec3 point : model.vertices()) {
-            Vec3 v = matrix.point(point);
-            output.write("v " + v.x() + " " + v.y() + " " + v.z() + "\n");
+        out.write("# Vertex Studio\n");
+        ArrayList<Vec3> points = new ArrayList<>();
+        for (Vec3 v : model.vertices()) points.add(matrix.point(v));
+        Model transformed = new Model(points, model.uv(), model.faces());
+        Geometry mesh = new Geometry(transformed);
+        for (Vec3 v : transformed.vertices()) {
+            out.write("v " + v.x() + " " + v.y() + " " + v.z() + "\n");
         }
-        for (UV uv : model.uv()) output.write("vt " + uv.u() + " " + uv.v() + "\n");
-        for (List<Corner> face : model.faces()) {
-            output.write("f");
-            for (Corner c : face) {
-                output.write(" " + (c.vertex() + 1));
-                if (c.texture() >= 0) output.write("/" + (c.texture() + 1));
+        for (var uv : model.uv()) out.write("vt " + uv.u() + " " + uv.v() + "\n");
+        // На ребре куба одна вершина принадлежит разным плоским граням.
+        // Сохраняем нормаль каждого угла в том же порядке, что и углы граней.
+        for (int i = 0; i < model.faces().size(); i++) {
+            for (var corner : model.faces().get(i)) {
+                Vec3 n = mesh.normalAt(corner.vertex(), i);
+                out.write("vn " + n.x() + " " + n.y() + " " + n.z() + "\n");
             }
-            output.write("\n");
+        }
+        int normalIndex = 1;
+        for (var face : model.faces()) {
+            out.write("f");
+            for (var c : face) {
+                int vertex = c.vertex() + 1;
+                String uv = "";
+                if (c.texture() >= 0) uv = Integer.toString(c.texture() + 1);
+                out.write(" " + vertex + "/" + uv + "/" + normalIndex);
+                normalIndex++;
+            }
+            out.write("\n");
         }
     }
 }
