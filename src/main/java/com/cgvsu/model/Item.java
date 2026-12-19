@@ -11,10 +11,25 @@ public final class Item {
     public final String name;
     public final Vec3 pivot;
     public Transform transform = Transform.IDENTITY;
-    public int color = 0xe4e4e4;
+    public int color = 0xbfbfbf;
     public boolean visible = true;
     public Texture texture;
-    private final Model model;
+    private Model model;
+    private final java.util.ArrayDeque<Model> history = new java.util.ArrayDeque<>();
+
+    public boolean canUndo() {
+        return !history.isEmpty();
+    }
+
+    public void edit(Model next) {
+        history.push(model);
+        if (history.size() > 20) history.removeLast();
+        model = next;
+    }
+
+    public void undo() {
+        if (canUndo()) model = history.pop();
+    }
 
     public Item(String name, Model model) {
         this.name = name;
